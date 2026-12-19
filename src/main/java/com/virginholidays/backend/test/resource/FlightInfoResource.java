@@ -5,18 +5,16 @@ import com.virginholidays.backend.test.service.FlightInfoService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CompletionStage;
-import javax.validation.constraints.NotEmpty;
 import static org.springframework.http.CacheControl.noCache;
-import org.springframework.http.HttpStatus;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import static org.springframework.http.ResponseEntity.status;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * @author Geoff Perks
+ * @author Suraj Bhan Gaur
  *
  * The FlightInfoResource
  */
@@ -40,19 +38,15 @@ public class FlightInfoResource {
      * @param date the chosen date
      * @return flights for the day of the chosen date
      */
-    @RequestMapping(method = RequestMethod.GET, path = "/{date}/results")
-    public CompletionStage<ResponseEntity<?>> getResults(@PathVariable("date") @NotEmpty String date) {
+    @GetMapping("/{date}/results")
+    public CompletionStage<ResponseEntity<List<Flight>>> getResults(
+            @PathVariable("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 
-        return flightInfoService.findFlightByDate(LocalDate.now()).thenApply(maybeResults -> {
+        // past dates are allowed on purpose: the CSV holds weekdays, not dates, and any date of any year is valid
 
-            // no results, no content
-            if (maybeResults.isEmpty()) {
-                return status(HttpStatus.NO_CONTENT).cacheControl(noCache()).build();
-            }
-
-            List<Flight> results = maybeResults.get();
-
-            return status(HttpStatus.OK).cacheControl(noCache()).body(results);
-        });
+        return flightInfoService.findFlightByDate(date).thenApply(maybeFlights -> maybeFlights
+                .map(flights -> ResponseEntity.ok().cacheControl(noCache()).body(flights))
+                // no results, no content
+                .orElseGet(() -> ResponseEntity.noContent().cacheControl(noCache()).build()));
     }
 }

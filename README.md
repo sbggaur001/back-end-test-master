@@ -1,58 +1,103 @@
 # Virgin Atlantic ~ Flight Information Display
 
-Here is an example of a flight times application for Virgin Atlantic. This project represents what we're looking for in 
-a candidate and our current technology choices.
+A Spring Boot REST API that returns the flights operating on any date, in chronological order. The flight
+data is read from a CSV file, so it can be replaced with another file.
 
-Please spend up to 2 hours improving this application. What you improve is up to you: Perhaps it needs more tests,
-additional functionality, or some bug fixing.
+## Quick start
 
-## Rules
+**Docker** (builds the jar, runs the tests, then starts the app):
 
-1) The code must be your own work. If you have a strong case to use a small code snippet of someone else's work, e.g. a
-boilerplate function, it must be clearly commented and attributed to the original author.
-2) The flight data cannot be changed, and must be loaded from the CSV file, so it can easily be replaced with another file.
-3) You must include any unit tests you think are appropriate.
-4) You are not allowed to add any additional dependencies to the project - make use of what's been provided.
-5) Identify intentional gaps in the code by looking for `//FIXME - applicant to complete` and provide either solutions or improvements.
+```bash
+docker build -t flight-info .
+docker run --rm -p 8080:8080 flight-info
+```
 
-## What it should do
-The application should allow the user to select or input any date, of any year, resulting in the display of flights on
-that day, displayed in chronological order -- a Flight Information Display.
+**Maven** (JDK 16, matching `java.version` in the pom):
 
-## Supplying your code
-Please **create and commit your code into a public Github repository** and supply the link to the recruiter for review.  Your code should compile and run in one step.
+```bash
+mvn spring-boot:run
+```
 
-## Supporting Data
-The [flight data](./src/main/resources/flights.csv) is a simple comma-separated file containing the following:
+Then ask for any date:
 
-| Departure Time | Destination | Destination Airport IATA | Flight No | Sun | Mon | Tue | Wed | Thu | Fri | Sat
-| :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 09:00 | Antigua | ANU | VS033 |  |  | `x` |  |  |  | 
-| 10:00 | Antigua | ANU | VS033 |  |  |  |  | `x` |  | `x`
-| 11:05 | Barbados | BGI | VS029 | `x` | `x` | `x` | `x` | `x` | `x` | `x`
-| 12:20 | Cancun | CUN | VS093 |  |  | `x` |  |  |  | 
-| 09:00 | Grenada | GND | VS089 |  | `x` |  |  |  |  | 
-| 10:10 | Grenada | GND | VS089 |  |  |  |  |  | `x` | 
-| 10:15 | Havana | HAV | VS063 |  |  | `x` |  |  |  | 
-| 10:15 | Havana | HAV | VS063 |  | `x` |  |  | `x` |  | 
-| 10:15 | Las Vegas | LAS | VS043 | `x` |  |  |  |  | `x` | `x`
-| 10:25 | Las Vegas | LAS | VS043 |  |  |  |  | `x` |  | 
-| 10:35 | Las Vegas | LAS | VS043 |  | `x` | `x` | `x` |  |  | 
-| 15:35 | Las Vegas | LAS | VS044 | `x` | `x` | `x` | `x` | `x` | `x` | `x`
-| 12:25  | Montego Bay | MBJ | VS065 |  |  |  | `x` |  |  | 
-| 12:40 | Montego Bay | MBJ | VS065 | `x` |  |  |  |  |  | 
-| 10:10 | Orlando | MCO | VS049 | `x` |  |  |  |  |  | 
-| 10:15 | Orlando | MCO | VS027 |  |  |  | `x` |  |  | 
-| 11:00 | Orlando | MCO | VS027 |  | `x` |  |  |  |  | 
-| 11:10 | Orlando | MCO | VS049 |  | `x` |  |  |  |  | 
-| 11:20 | Orlando | MCO | VS027 |  |  |  |  |  | `x` | `x`
-| 11:35 | Orlando | MCO | VS027 |  |  |  |  | `x` |  | 
-| 11:45 | Orlando | MCO | VS027 | `x` |  | `x` |  |  |  | 
-| 11:45 | Orlando | MCO | VS049 |  |  |  | `x` |  |  | 
-| 13:00 | Orlando | MCO | VS015 | `x` | `x` | `x` | `x` | `x` | `x` | `x`
-| 09:00 | St Lucia | UVF | VS089 |  | `x` |  |  |  |  | 
-| 09:00 | St Lucia | UVF | VS097 | `x` |  |  |  |  |  | 
-| 10:10 | St Lucia | UVF | VS089 |  |  |  |  |  | `x` | 
-| 09:00 | Tobago | TAB | VS097 | `x` |  |  |  |  |  |
+```bash
+curl http://localhost:8080/back-end-test/2026-01-06/results
+```
 
-The ``x`` denotes days that the flight operates. 
+## API
+
+`GET /back-end-test/{date}/results`, where `{date}` is an ISO date, normally `yyyy-MM-dd`.
+
+| Status | When | Body |
+| :--- | :--- | :--- |
+| 200 | One or more flights operate on that weekday | JSON array, earliest departure first |
+| 204 | No flights operate on that weekday | empty |
+| 400 | `{date}` is not a valid `yyyy-MM-dd` date (`abc`, `2026-02-30`, blank) | `Invalid date, expected yyyy-MM-dd` |
+| 500 | The CSV file is missing or cannot be read | `Flight data is unavailable` |
+
+Past dates are allowed on purpose. The data holds weekdays, not calendar dates, and the brief asks for any date of
+any year, so a past date returns that weekday's usual schedule.
+
+```json
+[
+  {"departureTime": "09:00", "destination": "Antigua", "iata": "ANU", "flightNo": "VS033", "days": ["TUESDAY"]},
+  {"departureTime": "10:15", "destination": "Havana", "iata": "HAV", "flightNo": "VS063", "days": ["TUESDAY"]}
+]
+```
+
+`days` lists the weekdays that CSV row operates, not only the requested one. A flight number can span several
+rows with different times. Successful (200 and 204) responses carry `Cache-Control: no-cache`, so a client
+re-checks with the server before reusing a copy.
+
+## How it works
+
+The CSV holds weekdays, not calendar dates, so one file answers any date of any year:
+
+1. `FlightInfoResource` converts `{date}` to a `LocalDate` (Spring's `@DateTimeFormat`) and calls the service.
+2. `FlightInfoServiceImpl` takes the date's day of the week, keeps the flights that operate on it, and sorts them by
+   departure time. Flights with the same time keep their order in the CSV.
+3. `FlightInfoRepositoryImpl` reads `flights.csv` and maps each row to a `Flight` record.
+4. `GlobalExceptionHandler` turns an invalid date into a 400 and an unreadable data file into a 500.
+
+```
+src/main/java/com/virginholidays/backend/test
+├── api            Flight record
+├── configuration  DataSourceConfiguration (CSV location)
+├── repository     FlightInfoRepository, FlightInfoRepositoryImpl
+├── service        FlightInfoService, FlightInfoServiceImpl
+└── resource       FlightInfoResource, GlobalExceptionHandler
+```
+
+## Flight data
+
+[`flights.csv`](./src/main/resources/flights.csv) has a header row, then one flight per row:
+
+`Departure Time, Destination, IATA, Flight No, Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday`
+
+An `x` in a day column means the flight operates on that day (any non-blank text counts, see Known limitations).
+To use another file, set `backend-test.data-source.csv-location` (in `application.properties`, or the environment
+variable `BACKEND_TEST_DATA_SOURCE_CSV_LOCATION`) to its location on the classpath. The file needs the same columns.
+
+## Tests
+
+```bash
+mvn test
+```
+
+- **Service:** weekday filtering, ordering, ties, any year (including leap days and century years), empty results.
+- **Resource** (`@WebMvcTest`): the 200, 204, 400 and 500 responses, JSON shape, invalid, blank and leap-day dates.
+- **Repository:** the real CSV and small fixture files in `src/test/resources/csv`, including a missing file.
+- **CSV file:** `flights.csv` is validated on every build, so a malformed row fails `mvn package` (and `docker build`)
+  before the app can start.
+- **End to end** (`@SpringBootTest`): the real app over HTTP, the number of flights on each weekday, their order, and a missing CSV.
+
+The pinned Byte Buddy in Spring Boot 2.4.1 does not recognise JDK 17 or newer, so on those versions the tests need
+`mvn test -DargLine="-Dnet.bytebuddy.experimental=true"`. On JDK 16, and in Docker, no flag is needed.
+
+## Known limitations
+
+- There is a REST endpoint only, with no browser page for picking a date.
+- The CSV is read and parsed on every request. Nothing is cached.
+- `findAll()` returns a `CompletionStage`, but the work is synchronous.
+- The CSV is assumed to be valid. An unparseable time or a row with too few columns fails the load with a 500, and
+  any non-blank text in a day column counts as "operates". A build-time test rejects these in the shipped CSV.
