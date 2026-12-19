@@ -1,0 +1,8 @@
+Departure Time,Destination,IATA,Flight No,Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday
+10:00,Sunday Town,SUN,VS001,x,,,,,,
+10:00,Monday Town,MON,VS002,,x,,,,,
+10:00,Tuesday Town,TUE,VS003,,,x,,,,
+10:00,Wednesday Town,WED,VS004,,,,x,,,
+10:00,Thursday Town,THU,VS005,,,,,x,,
+10:00,Friday Town,FRI,VS006,,,,,,x,
+10:00,Saturday Town,SAT,VS007,,,,,,,x

@@ -3,6 +3,7 @@ package com.virginholidays.backend.test.repository;
 import com.virginholidays.backend.test.api.Flight;
 import com.virginholidays.backend.test.configuration.DataSourceConfiguration;
 import java.io.BufferedReader;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Repository;
  * The implementation of FlightInfoRepository
  *
  * @author Geoff Perks
+ * @author Suraj Bhan Gaur
  */
 @Repository
 public class FlightInfoRepositoryImpl implements FlightInfoRepository {
@@ -55,8 +57,15 @@ public class FlightInfoRepositoryImpl implements FlightInfoRepository {
         // load the resource
         URL resource = requireNonNull(resourceLoader.getClassLoader()).getResource(dataSourceConfiguration.getCsvLocation());
 
+        // getResource returns null for a missing file; report it like any other read failure
+        if (resource == null) {
+            String message = "Flight data file not found on the classpath: " + dataSourceConfiguration.getCsvLocation();
+            LOGGER.error(message);
+            throw new UncheckedIOException(new FileNotFoundException(message));
+        }
+
         // create the reader
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(requireNonNull(resource).openStream()))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource.openStream()))) {
 
             // map the flights
             List<Flight> flights = reader
